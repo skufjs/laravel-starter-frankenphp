@@ -1,16 +1,16 @@
 # ==============================================================================
-# Многоэтапный образ PHP + RoadRunner — PHP 8.5 Alpine (Laravel Octane)
+# Многоэтапный образ PHP + FrankenPHP — PHP 8.4 (Laravel Octane)
 # ==============================================================================
 # Назначение:
 # - Сборка фронтенда (Node.js)
-# - Базовая среда PHP с RoadRunner
+# - Базовая среда PHP с FrankenPHP
 # - Поддержка Xdebug для разработки
 # - Оптимизированный Production образ
 #
 # Context: корень проекта (.)
 # Stages:
 #   frontend-build — сборка фронтенд-ассетов
-#   php-base       — общая база: PHP, ext, RR, composer (без php.ini, USER, CMD)
+#   php-base       — общая база: PHP, ext, FrankenPHP, composer (без php.ini, USER, CMD)
 #   development    — dev-среда: php.ini, USER, CMD
 #   production     — prod-образ: php.prod.ini, код, vendor, USER, CMD
 # ==============================================================================
@@ -28,22 +28,20 @@ COPY . ./
 RUN npm run build
 
 # ==============================================================================
-# Базовая среда PHP с RoadRunner — только общая база для всех окружений
+# Базовая среда PHP с FrankenPHP — только общая база для всех окружений
 # ==============================================================================
-FROM php:8.5-cli-alpine AS php-base
+FROM dunglas/frankenphp:latest AS php-base
 
 # PIE (PHP Installer for Extensions)
 COPY --from=ghcr.io/php/pie:bin /pie /usr/bin/pie
 
 # Зависимости времени выполнения (Runtime) + Зависимости для сборки (build dependencies) (удалим после компиляции)
 RUN set -eux; \
-    apk add --no-cache \
+    apt-get update && apt-get install -y --no-install-recommends \
       curl git zip unzip \
-      icu-libs libzip libpng libjpeg-turbo freetype postgresql-libs libxml2 oniguruma \
-    && apk add --no-cache --virtual .build-deps \
-      $PHPIZE_DEPS linux-headers \
-      icu-dev libzip-dev libpng-dev libjpeg-turbo-dev freetype-dev \
-      postgresql-dev libxml2-dev oniguruma-dev
+      libicu-dev libzip-dev libpng-dev libjpeg62-turbo-dev libfreetype6-dev \
+      libpq-dev libxml2-dev libonig-dev \
+    && rm -rf /var/lib/apt/lists/*
 
 # PHP расширения + phpredis
 RUN set -eux; \
@@ -59,25 +57,15 @@ RUN set -eux; \
       pcntl; \
     pie install phpredis/phpredis
 
-# Очистка временных файлов
-RUN set -eux; \
-    apk del .build-deps; \
-    rm -rf /tmp/pear ~/.pearrc /var/cache/apk/*
-
 # Установка Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
-
-# Установка RoadRunner
-COPY --from=ghcr.io/roadrunner-server/roadrunner:2024 /usr/bin/rr /usr/bin/rr
 
 WORKDIR /var/www/laravel
 
 # Создаём пользователя www-data (если не существует) и назначаем права
-RUN addgroup -g 82 -S www-data 2>/dev/null || true; \
-    adduser -u 82 -D -S -G www-data www-data 2>/dev/null || true; \
-    chown -R www-data:www-data /var/www/laravel
+RUN chown -R www-data:www-data /var/www/laravel
 
-# Graceful shutdown: RoadRunner корректно завершает воркеры по SIGTERM
+# Graceful shutdown: FrankenPHP корректно завершает воркеры по SIGTERM
 STOPSIGNAL SIGTERM
 
 EXPOSE 8000
@@ -91,12 +79,13 @@ FROM php-base AS development
 ARG INSTALL_XDEBUG=false
 RUN set -eux; \
     if [ "${INSTALL_XDEBUG}" = "true" ]; then \
-      apk add --no-cache --virtual .xdebug-build-deps \
+      apt-get update && apt-get install -y --no-install-recommends \
         $PHPIZE_DEPS \
-        linux-headers; \
+        linux-headers-generic 2>/dev/null || true; \
       pie install xdebug/xdebug; \
       docker-php-ext-enable xdebug; \
-      apk del .xdebug-build-deps; \
+      apt-get purge -y --auto-remove $PHPIZE_DEPS; \
+      rm -rf /var/lib/apt/lists/*; \
     fi
 
 # Конфигурация php.ini для разработки
@@ -104,7 +93,7 @@ COPY docker/php/php.ini /usr/local/etc/php/conf.d/local.ini
 
 USER www-data
 
-CMD ["rr", "serve", "-c", "/var/www/laravel/.rr.yaml"]
+CMD ["php", "artisan", "octane:start", "--server=frankenphp", "--host=0.0.0.0", "--port=8000"]
 
 # ==============================================================================
 # Production образ: код + vendor + собранные ассеты (идеально для деплоя)
@@ -150,4 +139,4 @@ RUN chown -R www-data:www-data /var/www/laravel \
     && chmod -R ug+rwX storage bootstrap/cache
 USER www-data
 
-CMD ["rr", "serve", "-c", "/var/www/laravel/.rr.yaml"]
+CMD ["php", "artisan", "octane:start", "--server=frankenphp", "--host=0.0.0.0", "--port=8000"]

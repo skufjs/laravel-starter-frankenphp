@@ -1,13 +1,13 @@
-# Laravel Boilerplate (Laravel Octane + RoadRunner + PostgreSQL + Redis)
+# Laravel Boilerplate (Laravel Octane + FrankenPHP + PostgreSQL + Redis)
 
-Этот репозиторий представляет собой **универсальный boilerplate** для развертывания Laravel-проектов с использованием **Laravel Octane** и **RoadRunner** в Docker-окружении.
+Этот репозиторий представляет собой **универсальный boilerplate** для развертывания Laravel-проектов с использованием **Laravel Octane** и **FrankenPHP** в Docker-окружении.
 
 ## 🚀 Основные возможности
 
-*   **Высокая производительность:** Приложение работает через **RoadRunner HTTP Server** без отдельного Nginx/Apache и без повторного bootstrap Laravel на каждый запрос.
+*   **Высокая производительность:** Приложение работает через **FrankenPHP** без отдельного Nginx/Apache и без повторного bootstrap Laravel на каждый запрос.
 *   **Современный стек:**
-    *   **PHP 8.5 (Alpine)** — свежая версия PHP с готовым runtime для Laravel Octane.
-    *   **RoadRunner** — встроенный HTTP-сервер и менеджер persistent workers для Octane.
+    *   **PHP + FrankenPHP (Debian)** — современный runtime для Laravel Octane с встроенным HTTP-сервером.
+    *   **FrankenPHP** — встроенный HTTP-сервер и менеджер persistent workers для Octane.
     *   **PostgreSQL 18.2** — основная база данных.
     *   **Redis 8.6** — кеш, очереди и сессии.
     *   **Node.js 24** — для сборки фронтенда (Vite) с поддержкой Hot Module Replacement (HMR).
@@ -15,13 +15,12 @@
 *   **Инструменты разработки:**
     *   **pgAdmin 4** — веб-интерфейс для PostgreSQL (только в dev).
     *   **Xdebug** — предустановлен и включается через `.env`.
-    *   **Makefile** — автоматизация сборки, запуска, логов, artisan-команд и операций RoadRunner.
+    *   **Makefile** — автоматизация сборки, запуска, логов, artisan-команд и операций Octane.
 *   **Production Ready:** Отдельные compose-конфигурации для локального production-запуска и дальнейшей интеграции в CI/CD или Dokploy.
 
 ## 📂 Структура проекта
 
 *   `docker/` — Dockerfile и конфигурационные файлы PHP.
-*   `.rr.yaml` — конфигурация RoadRunner.
 *   `docker-compose.yml` — базовая конфигурация сервисов и разработка.
 *   `docker-compose.prod.yml` — прод-конфигурация сервисов.
 *   `docker-compose.prod.local.yml` — настройки для локального запуска продакшена.
@@ -30,10 +29,10 @@
 ## 🛠 Быстрый старт (Development)
 
 1.  Клонируйте репозиторий в корень вашего Laravel-проекта.
-2.  Установите и настройте Laravel Octane под RoadRunner:
+2.  Установите и настройте Laravel Octane под FrankenPHP:
     ```bash
     composer require laravel/octane
-    php artisan octane:install --server=roadrunner
+    php artisan octane:install --server=frankenphp
     ```
 3.  Настройте файлы окружения:
     ```bash
@@ -56,8 +55,8 @@
 *   `make shell` — войти в консоль app-контейнера.
 *   `make shell-redis` — проверить доступность Redis.
 *   `make npm-dev` — подключиться к Vite dev server.
-*   `make rr-reload` — перезагрузить воркеры RoadRunner после изменения PHP-кода.
-*   `make rr-status` — проверить состояние RoadRunner.
+*   `make octane-reload` — перезагрузить воркеры Octane (FrankenPHP) после изменения PHP-кода.
+*   `make octane-status` — проверить состояние Octane (FrankenPHP).
 *   `make info` — показать информацию о портах и сервисах.
 *   `make logs` — просмотр логов всех сервисов.
 
@@ -67,7 +66,6 @@
 *   **pgAdmin:** [http://localhost:8080](http://localhost:8080)
 *   **Postgres:** `localhost:5432` (снаружи, если не переопределено в `.env`)
 *   **Redis:** `localhost:6379` (снаружи, если не переопределено в `.env`)
-*   **RoadRunner health:** `http://localhost:2114/health?plugin=http` (внутри контейнера)
 
 ---
 *Подробная инструкция по установке и настройке находится в [SETUP.md](SETUP.md).*

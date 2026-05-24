@@ -1,5 +1,5 @@
 # ==========================================
-# Laravel Octane + RoadRunner (Boilerplate)
+# Laravel Octane + FrankenPHP (Boilerplate)
 # ==========================================
 .PHONY: \
 	help check-files check-files-prod \
@@ -11,7 +11,7 @@
 	composer-install composer-update composer-require \
 	npm-install npm-dev npm-build \
 	artisan composer migrate rollback fresh tinker test-php test-coverage \
-	rr-reload rr-health rr-status \
+	octane-reload octane-status \
 	permissions info validate \
 	clean clean-all dev-reset clean-prod clean-all-prod prod-reset
 
@@ -30,20 +30,17 @@ ifeq ($(APP_PORT),)
 APP_PORT := 8050
 endif
 
-# Общий URL для проверки состояния RoadRunner в rr-status и rr-health
-RR_HEALTH_URL := http://localhost:2114/health
-
 # Сервисы (имена сервисов из compose-файлов)
-APP_SERVICE=laravel-roadrunner
-POSTGRES_SERVICE=laravel-postgres-rr
-REDIS_SERVICE=laravel-redis-rr
-PGADMIN_SERVICE=laravel-pgadmin-rr
-NODE_SERVICE=laravel-node-rr
-QUEUE_SERVICE=laravel-queue-rr
-SCHEDULER_SERVICE=laravel-scheduler-rr
+APP_SERVICE=laravel-frankenphp
+POSTGRES_SERVICE=laravel-postgres-fp
+REDIS_SERVICE=laravel-redis-fp
+PGADMIN_SERVICE=laravel-pgadmin-fp
+NODE_SERVICE=laravel-node-fp
+QUEUE_SERVICE=laravel-queue-fp
+SCHEDULER_SERVICE=laravel-scheduler-fp
 
 help: ## Показать справку
-	@echo "$(YELLOW)Laravel Octane + RoadRunner Docker Boilerplate$(NC)"
+	@echo "$(YELLOW)Laravel Octane + FrankenPHP Docker Boilerplate$(NC)"
 	@echo "======================================"
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "$(GREEN)%-20s$(NC) %s\n", $$1, $$2}'
 
@@ -54,7 +51,6 @@ check-files: ## Проверить наличие всех необходимы�
 	@test -f .env || (echo "$(RED)✗ .env не найден. Убедитесь, что вы настроили проект Laravel$(NC)" && exit 1)
 	@test -f docker/php.Dockerfile || (echo "$(RED)✗ docker/php.Dockerfile не найден$(NC)" && exit 1)
 	@test -f docker/php/php.ini || (echo "$(RED)✗ docker/php/php.ini не найден$(NC)" && exit 1)
-	@test -f .rr.yaml || (echo "$(RED)✗ .rr.yaml не найден$(NC)" && exit 1)
 	@echo "$(GREEN)✓ Все файлы на месте$(NC)"
 
 check-files-prod: ## Проверить наличие всех необходимых файлов
@@ -63,7 +59,6 @@ check-files-prod: ## Проверить наличие всех необходи
 	@test -f .env.production || (echo "$(RED)✗ .env.production не найден. Создайте его из .env.production.example$(NC)" && exit 1)
 	@test -f docker/php.Dockerfile || (echo "$(RED)✗ docker/php.Dockerfile не найден$(NC)" && exit 1)
 	@test -f docker/php/php.prod.ini || (echo "$(RED)✗ docker/php/php.prod.ini не найден$(NC)" && exit 1)
-	@test -f .rr.yaml || (echo "$(RED)✗ .rr.yaml не найден$(NC)" && exit 1)
 	@echo "$(GREEN)✓ Все файлы на месте$(NC)"
 
 up: check-files ## Запустить контейнеры (Dev)
@@ -98,10 +93,10 @@ logs: ## Показать логи всех сервисов
 logs-prod: ## Показать логи всех сервисов (Prod)
 	$(COMPOSE_PROD) logs -f
 
-logs-app: ## Просмотр логов RoadRunner
+logs-app: ## Просмотр логов FrankenPHP
 	$(COMPOSE) logs -f $(APP_SERVICE)
 
-logs-app-prod: ## Просмотр логов RoadRunner (Prod)
+logs-app-prod: ## Просмотр логов FrankenPHP (Prod)
 	$(COMPOSE_PROD) logs -f $(APP_SERVICE)
 
 logs-postgres: ## Просмотр логов PostgreSQL
@@ -137,7 +132,7 @@ logs-scheduler-prod: ## Просмотр логов Scheduler (Prod)
 status: ## Статус контейнеров
 	$(COMPOSE) ps
 
-shell: ## Войти в контейнер приложения (RoadRunner)
+shell: ## Войти в контейнер приложения (FrankenPHP)
 	$(COMPOSE) exec $(APP_SERVICE) sh
 
 shell-prod: ## Войти в контейнер приложения (Prod)
@@ -261,21 +256,15 @@ test-php: ## Запустить тесты PHP (PHPUnit)
 test-coverage: ## Запустить тесты с покрытием кода
 	$(COMPOSE) exec $(APP_SERVICE) php artisan test --coverage
 
-# --- RoadRunner ---
+# --- Octane (FrankenPHP) ---
 
-rr-reload: ## Перезагрузить воркеры RoadRunner
-	$(COMPOSE) exec $(APP_SERVICE) rr reset
+octane-reload: ## Перезагрузить воркеры Octane (FrankenPHP)
+	$(COMPOSE) exec $(APP_SERVICE) php artisan octane:reload
 
-rr-health: ## Проверить health RoadRunner
-	@docker compose exec $(APP_SERVICE) sh -lc 'curl -i $(RR_HEALTH_URL)'
-
-rr-status: ## Показать статус воркеров RoadRunner
-	@docker compose exec $(APP_SERVICE) sh -lc 'if curl -sf $(RR_HEALTH_URL) >/dev/null; then \
-		printf "$(GREEN)✓ RoadRunner is running$(NC)\n"; \
-	else \
-		printf "$(RED)✗ RoadRunner is not running$(NC)\n"; \
-		exit 1; \
-	fi'
+octane-status: ## Показать статус Octane (FrankenPHP)
+	@$(COMPOSE) exec $(APP_SERVICE) php artisan octane:status \
+		&& printf "$(GREEN)✓ Octane (FrankenPHP) is running$(NC)\n" \
+		|| printf "$(RED)✗ Octane (FrankenPHP) is not running$(NC)\n"
 
 # --- Утилиты ---
 
@@ -285,10 +274,10 @@ permissions: ## Исправить права доступа для Laravel (sto
 	@echo "$(GREEN)✓ Права доступа исправлены$(NC)"
 
 info: ## Показать информацию о проекте
-	@echo "$(YELLOW)Laravel Octane + RoadRunner Development Environment$(NC)"
+	@echo "$(YELLOW)Laravel Octane + FrankenPHP Development Environment$(NC)"
 	@echo "======================================"
 	@echo "$(GREEN)Сервисы:$(NC)"
-	@echo "  • PHP 8.5 CLI + RoadRunner (Alpine)"
+	@echo "  • PHP + FrankenPHP (Debian)"
 	@echo "  • PostgreSQL 18.2"
 	@echo "  • Redis"
 	@echo "  • Queue Worker (dev + prod local)"
@@ -298,11 +287,10 @@ info: ## Показать информацию о проекте
 	@echo ""
 	@echo "$(GREEN)Структура:$(NC)"
 	@echo "  • docker/           - Dockerfile и конфиги PHP"
-	@echo "  • .rr.yaml          - конфигурация RoadRunner"
 	@echo "  • .env              - единый файл настроек (Laravel + Docker)"
 	@echo ""
 	@echo "$(GREEN)Порты:$(NC)"
-	@echo "  • $(APP_PORT) - RoadRunner (HTTP Server)"
+	@echo "  • $(APP_PORT) - FrankenPHP (HTTP Server)"
 	@echo "  • 5173 - Vite HMR (dev only)"
 	@echo "  • 5432 - PostgreSQL (dev forwarded)"
 	@echo "  • 6379 - Redis (dev forwarded)"
@@ -312,13 +300,13 @@ validate: ## Проверить доступность сервисов по HTT
 	@echo "$(YELLOW)Проверка работы сервисов...$(NC)"
 	@echo ""
 
-	@echo -n "RoadRunner (http://localhost:$(APP_PORT)): "
+	@echo -n "FrankenPHP (http://localhost:$(APP_PORT)): "
 	@curl -sf -o /dev/null -w "%{http_code}" http://localhost:$(APP_PORT) \
 		&& echo " $(GREEN)✓$(NC)" \
 		|| echo " $(RED)✗$(NC)"
 
-	@echo -n "Health Check (RoadRunner inside container): "
-	@docker compose exec $(APP_SERVICE) sh -lc 'curl -sf $(RR_HEALTH_URL) >/dev/null' \
+	@echo -n "Health Check (Octane inside container): "
+	@docker compose exec $(APP_SERVICE) sh -lc 'curl -sf http://localhost:8000/up >/dev/null' \
     	&& echo " $(GREEN)✓$(NC)" \
     	|| echo " $(RED)✗$(NC)"
 

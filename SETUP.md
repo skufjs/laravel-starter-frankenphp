@@ -1,6 +1,6 @@
 # Инструкция по работе с Laravel Boilerplate
 
-Этот boilerplate предназначен для быстрого развертывания Laravel-проекта с архитектурой **Laravel Octane + RoadRunner + PostgreSQL 18.2 + Redis 8.6**.
+Этот boilerplate предназначен для быстрого развертывания Laravel-проекта с архитектурой **Laravel Octane + FrankenPHP + PostgreSQL 18.2 + Redis 8.6**.
 
 ---
 
@@ -15,7 +15,7 @@
 7. [Production-деплой](#production-деплой)
 8. [Архитектура Docker](#архитектура-docker)
 9. [Конфигурация сервисов](#конфигурация-сервисов)
-10. [RoadRunner / Octane особенности](#roadrunner--octane-особенности)
+10. [FrankenPHP / Octane особенности](#frankenphp--octane-особенности)
 11. [Troubleshooting](#troubleshooting)
 
 ---
@@ -23,7 +23,7 @@
 ## Для каких приложений подходит
 
 ### ✅ Высоконагруженные API
-RoadRunner особенно хорошо подходит для REST / GraphQL API, микросервисов и других приложений с высоким числом запросов.
+FrankenPHP особенно хорошо подходит для REST / GraphQL API, микросервисов и других приложений с высоким числом запросов.
 
 ### ✅ Blade-based приложения
 Классический Laravel: Blade templates, server-side rendering, Tailwind/Bootstrap.
@@ -47,7 +47,6 @@ Laravel как REST / GraphQL API без UI. Один HTTP-сервис, про�
 │   └── php/
 │       ├── php.ini               # PHP конфиг для разработки
 │       └── php.prod.ini          # PHP конфиг для production
-├── .rr.yaml                      # Конфигурация RoadRunner: HTTP, worker pool, logs, health
 ├── docker-compose.yml            # Базовая конфигурация сервисов и разработка
 ├── docker-compose.prod.yml       # Прод-конфигурация сервисов
 ├── docker-compose.prod.local.yml # Prod: локальный запуск с --env-file .env.production
@@ -79,16 +78,15 @@ cd my-project
 
 ```bash
 composer require laravel/octane
-php artisan octane:install --server=roadrunner
+php artisan octane:install --server=frankenphp
 ```
 
-Команда `octane:install` добавляет RoadRunner-поддержку в проект Laravel. Отдельный `worker.php` в корне проекта не нужен: используется воркер из пакета Octane.
+Команда `octane:install` добавляет FrankenPHP-поддержку в проект Laravel. Отдельный `worker.php` в корне проекта не нужен: используется воркер из пакета Octane.
 
 ### Шаг 3. Копирование файлов boilerplate
 
 Скопируйте в корень Laravel-проекта:
 - Папку `docker/`
-- Файл `.rr.yaml`
 - Файлы `docker-compose.yml`, `docker-compose.prod.yml`, `docker-compose.prod.local.yml`
 - Файлы `Makefile`, `.dockerignore`, `.env.docker`, `.env.production.example`
 
@@ -150,14 +148,14 @@ Laravel хранит дефолтные значения подключений 
 ```dotenv
 # --- Замените стандартные значения ---
 DB_CONNECTION=pgsql
-DB_HOST=laravel-postgres-rr
+DB_HOST=laravel-postgres-fp
 DB_PORT=5432
 DB_DATABASE=laravel
 DB_USERNAME=postgres
 DB_PASSWORD=root
 
 REDIS_CLIENT=phpredis
-REDIS_HOST=laravel-redis-rr
+REDIS_HOST=laravel-redis-fp
 REDIS_PORT=6379
 REDIS_PASSWORD=
 
@@ -165,7 +163,7 @@ QUEUE_CONNECTION=redis
 SESSION_DRIVER=redis
 CACHE_STORE=redis
 
-OCTANE_SERVER=roadrunner
+OCTANE_SERVER=frankenphp
 
 # --- Добавьте в конец файла (из .env.docker) ---
 PGADMIN_DEFAULT_EMAIL=admin@example.com
@@ -180,10 +178,6 @@ XDEBUG_MODE=off
 XDEBUG_START=no
 XDEBUG_CLIENT_HOST=host.docker.internal
 
-RR_HTTP_NUM_WORKERS=2
-RR_HTTP_MAX_JOBS=500
-RR_LOG_LEVEL=debug
-
 APP_BASE_PATH=/var/www/laravel
 ```
 
@@ -195,7 +189,7 @@ make setup
 
 Эта команда автоматически:
 1. Соберет Docker-образы
-2. Запустит все контейнеры (RoadRunner app, PostgreSQL, Redis, Queue Worker, Scheduler, Node HMR, pgAdmin)
+2. Запустит все контейнеры (FrankenPHP app, PostgreSQL, Redis, Queue Worker, Scheduler, Node HMR, pgAdmin)
 3. Установит зависимости (Composer + NPM)
 4. Сгенерирует `APP_KEY`
 5. Запустит миграции
@@ -225,7 +219,7 @@ make logs        # Логи всех сервисов
 - pgAdmin для управления БД
 - Порты PostgreSQL и Redis проброшены наружу для IDE/GUI-клиентов
 - Xdebug установлен в dev-образе и включается через `.env`
-- После изменения PHP-кода может потребоваться `make rr-reload`
+- После изменения PHP-кода может потребоваться `make octane-reload`
 
 ### Production
 
@@ -240,7 +234,7 @@ make up-prod
 - `composer install --no-dev --optimize-autoloader` выполняется при сборке production-образа
 - При старте app-контейнера выполняются `php artisan optimize:clear` и `php artisan migrate --force`
 - Queue Worker и Scheduler работают отдельными сервисами
-- Переменные Laravel и RoadRunner передаются через `.env.production`
+- Переменные Laravel передаются через `.env.production`
 
 ---
 
@@ -272,8 +266,8 @@ make up-prod
 |----------------------------|--------------------------|
 | `make logs`                | Все dev-сервисы          |
 | `make logs-prod`           | Все prod-сервисы         |
-| `make logs-app`            | RoadRunner               |
-| `make logs-app-prod`       | RoadRunner (prod)        |
+| `make logs-app`            | FrankenPHP               |
+| `make logs-app-prod`       | FrankenPHP (prod)        |
 | `make logs-postgres`       | PostgreSQL               |
 | `make logs-postgres-prod`  | PostgreSQL (prod)        |
 | `make logs-redis`          | Redis                    |
@@ -325,13 +319,12 @@ make up-prod
 | `make info`                                | Показать информацию о проекте                 |
 | `make validate`                            | Проверить HTTP-доступность сервисов           |
 
-### RoadRunner
+### Octane (FrankenPHP)
 
-| Команда            | Описание                                 |
-|--------------------|------------------------------------------|
-| `make rr-reload`   | Перезагрузить воркеры RoadRunner         |
-| `make rr-health`   | Проверить health endpoint RoadRunner     |
-| `make rr-status`   | Проверить, что RoadRunner отвечает       |
+| Команда              | Описание                                   |
+|----------------------|--------------------------------------------|
+| `make octane-reload` | Перезагрузить воркеры Octane (FrankenPHP)  |
+| `make octane-status` | Проверить статус Octane (FrankenPHP)       |
 
 ---
 
@@ -345,7 +338,7 @@ make test-coverage
 Особенности тестирования:
 - По умолчанию используется основная БД, если иное не настроено в `phpunit.xml`
 - Для покрытия используется Xdebug
-- Если менялись сервисы контейнера или окружение Octane, перед тестами полезно выполнить `make rr-reload`
+- Если менялись сервисы контейнера или окружение Octane, перед тестами полезно выполнить `make octane-reload`
 
 ---
 
@@ -360,10 +353,9 @@ make logs-prod
 ```
 
 Что важно проверить перед деплоем:
-- Актуальные значения `APP_URL`, `APP_KEY`, `DB_*`, `REDIS_*`, `RR_*` в `.env.production`
+- Актуальные значения `APP_URL`, `APP_KEY`, `DB_*`, `REDIS_*` в `.env.production`
 - Настройки внешнего reverse proxy / TLS-терминации, если HTTPS завершается вне контейнера
 - Доступность постоянных томов для PostgreSQL и Redis
-- Размер пула RoadRunner (`RR_HTTP_NUM_WORKERS`) и лимит перезапуска воркеров (`RR_HTTP_MAX_JOBS`)
 - Политику перезапуска и мониторинг контейнеров
 
 ### Dokploy
@@ -388,7 +380,7 @@ php artisan migrate --force && php artisan optimize:clear
                     └──────┬──────┘
                            │ :80 / :8050
                     ┌──────▼──────┐
-                    │ RoadRunner  │
+                    │ FrankenPHP  │
                     │ Octane HTTP │──────────┐
                     └──────┬──────┘          │
                            │                 │
@@ -403,17 +395,17 @@ php artisan migrate --force && php artisan optimize:clear
 
 ### Ключевая идея
 
-RoadRunner выступает одновременно как HTTP-сервер и менеджер воркеров PHP. Это упрощает контейнеризацию, убирает отдельный web-server-контейнер и ускоряет обработку запросов за счет persistent workers.
+FrankenPHP выступает одновременно как HTTP-сервер и менеджер воркеров PHP. Это упрощает контейнеризацию, убирает отдельный web-server-контейнер и ускоряет обработку запросов за счет persistent workers.
 
 ---
 
 ## Конфигурация сервисов
 
-### RoadRunner app
+### FrankenPHP app
 - Основной runtime Laravel-приложения
 - В dev-режиме монтирует код проекта
 - В prod-режиме собирается как финальный immutable image
-- Healthcheck использует endpoint `:2114/health?plugin=http`
+- Healthcheck использует endpoint `/up`
 
 ### PostgreSQL
 - Основная реляционная БД
@@ -436,23 +428,23 @@ RoadRunner выступает одновременно как HTTP-сервер 
 
 ---
 
-## RoadRunner / Octane особенности
+## FrankenPHP / Octane особенности
 
 ### Persistent workers
 Octane не пересоздает приложение на каждый запрос. Любое состояние, сохраненное в static-свойствах, singleton-объектах или глобальных переменных, может пережить предыдущий запрос.
 
 ### Перезагрузка после изменений
-RoadRunner не всегда автоматически перечитывает PHP-код. После изменений в `app/`, `routes/`, `config/` и похожих директориях используйте:
+FrankenPHP не всегда автоматически перечитывает PHP-код. После изменений в `app/`, `routes/`, `config/` и похожих директориях используйте:
 
 ```bash
-make rr-reload
+make octane-reload
 ```
 
 ### На что обратить внимание в коде
 - Не храните request-specific state в singleton-сервисах
 - Не полагайтесь на то, что static-состояние будет сбрасываться между запросами
 - Осторожно работайте с кешированными конфигами и долгоживущими подключениями
-- При диагностике проблем сначала проверяйте, воспроизводится ли ошибка после `make rr-reload`
+- При диагностике проблем сначала проверяйте, воспроизводится ли ошибка после `make octane-reload`
 
 ---
 
@@ -464,18 +456,18 @@ make rr-reload
 - Убедитесь, что порт `APP_PORT` свободен
 
 ### Laravel не подключается к БД
-- Проверьте `DB_HOST=laravel-postgres-rr`
+- Проверьте `DB_HOST=laravel-postgres-fp`
 - Проверьте `make logs-postgres`
 - Убедитесь, что в `.env` выбран `DB_CONNECTION=pgsql`
 
 ### Redis недоступен
-- Проверьте `REDIS_HOST=laravel-redis-rr`
+- Проверьте `REDIS_HOST=laravel-redis-fp`
 - Проверьте `make logs-redis`
 - Если задан пароль, убедитесь, что он совпадает в `.env` и compose
 
 ### Изменения в PHP-коде не применяются
-- Выполните `make rr-reload`
-- Проверьте `make rr-status`
+- Выполните `make octane-reload`
+- Проверьте `make octane-status`
 - Если проблема остается, проверьте `make logs-app`
 
 ### Vite HMR не работает

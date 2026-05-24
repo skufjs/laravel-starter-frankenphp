@@ -37,20 +37,17 @@ x-laravel-env: &laravel-env
   REDIS_PASSWORD: ${REDIS_PASSWORD}
 
   OCTANE_SERVER: ${OCTANE_SERVER}
-  RR_HTTP_NUM_WORKERS: ${RR_HTTP_NUM_WORKERS}
-  RR_HTTP_MAX_JOBS: ${RR_HTTP_MAX_JOBS}
-  RR_LOG_LEVEL: ${RR_LOG_LEVEL}
 
 services:
-  # Настройки RoadRunner для Production
-  laravel-roadrunner:
+  # Настройки FrankenPHP для Production
+  laravel-frankenphp:
     build:
       context: .
       dockerfile: docker/php.Dockerfile
       target: production
-    image: laravel-roadrunner:latest
+    image: laravel-frankenphp:latest
     pull_policy: never
-    container_name: laravel-roadrunner
+    container_name: laravel-frankenphp
     restart: unless-stopped
     environment:
       <<: *laravel-env
@@ -59,20 +56,18 @@ services:
       sh -c "
         php artisan optimize:clear &&
         php artisan migrate --force &&
-        rr serve -c /var/www/laravel/.rr.yaml -w /var/www/laravel
+        php artisan octane:start --server=frankenphp --host=0.0.0.0 --port=8000
       "
     networks:
-      - laravel-roadrunner-network
+      - laravel-frankenphp-network
     depends_on:
-      laravel-postgres-rr:
+      laravel-postgres-fp:
         condition: service_healthy
-      laravel-redis-rr:
+      laravel-redis-fp:
         condition: service_healthy
     healthcheck:
       test: >-
         curl --silent --show-error --fail --max-time 3 --noproxy '*'
-        http://127.0.0.1:2114/health?plugin=http >/dev/null
-        || curl --silent --show-error --fail --max-time 3 --noproxy '*'
         http://127.0.0.1:8000/up >/dev/null
       interval: 10s
       timeout: 5s
@@ -80,9 +75,9 @@ services:
       start_period: 35s
 
   # База данных PostgreSQL
-  laravel-postgres-rr:
+  laravel-postgres-fp:
     image: postgres:18.2-alpine
-    container_name: laravel-postgres-rr
+    container_name: laravel-postgres-fp
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_DATABASE}
@@ -93,7 +88,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql
     networks:
-      - laravel-roadrunner-network
+      - laravel-frankenphp-network
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
       interval: 10s
@@ -102,15 +97,15 @@ services:
       start_period: 20s
 
   # Хранилище данных Redis
-  laravel-redis-rr:
+  laravel-redis-fp:
     image: redis:8.6-alpine
-    container_name: laravel-redis-rr
+    container_name: laravel-redis-fp
     restart: unless-stopped
     command: [ "redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:-}" ]
     volumes:
       - redis-data:/data
     networks:
-      - laravel-roadrunner-network
+      - laravel-frankenphp-network
     healthcheck:
       test: [ "CMD", "sh", "-c", "redis-cli -a \"${REDIS_PASSWORD:-}\" ping || redis-cli ping" ]
       interval: 10s
@@ -119,9 +114,9 @@ services:
       start_period: 10s
 
   # Queue Worker — обработка очередей Laravel
-  laravel-queue-rr:
-    image: laravel-roadrunner:latest
-    container_name: laravel-queue-rr
+  laravel-queue-fp:
+    image: laravel-frankenphp:latest
+    container_name: laravel-queue-fp
     pull_policy: never
     restart: unless-stopped
     environment:
@@ -129,13 +124,13 @@ services:
     working_dir: /var/www/laravel
     command: [ "php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--max-time=3600", "--memory=256", "--max-jobs=1000" ]
     networks:
-      - laravel-roadrunner-network
+      - laravel-frankenphp-network
     depends_on:
-      laravel-roadrunner:
+      laravel-frankenphp:
         condition: service_started
-      laravel-postgres-rr:
+      laravel-postgres-fp:
         condition: service_healthy
-      laravel-redis-rr:
+      laravel-redis-fp:
         condition: service_healthy
     healthcheck:
       test: [ "CMD-SHELL", "ps aux | grep -v grep | grep 'queue:work' >/dev/null || exit 1" ]
@@ -145,9 +140,9 @@ services:
       start_period: 15s
 
   # Scheduler — планировщик задач Laravel (cron)
-  laravel-scheduler-rr:
-    image: laravel-roadrunner:latest
-    container_name: laravel-scheduler-rr
+  laravel-scheduler-fp:
+    image: laravel-frankenphp:latest
+    container_name: laravel-scheduler-fp
     pull_policy: never
     restart: unless-stopped
     environment:
@@ -155,13 +150,13 @@ services:
     working_dir: /var/www/laravel
     command: [ "php", "artisan", "schedule:work" ]
     networks:
-      - laravel-roadrunner-network
+      - laravel-frankenphp-network
     depends_on:
-      laravel-roadrunner:
+      laravel-frankenphp:
         condition: service_started
-      laravel-postgres-rr:
+      laravel-postgres-fp:
         condition: service_healthy
-      laravel-redis-rr:
+      laravel-redis-fp:
         condition: service_healthy
 
 volumes:
@@ -169,5 +164,5 @@ volumes:
   redis-data:
 
 networks:
-  laravel-roadrunner-network:
+  laravel-frankenphp-network:
     driver: bridge
