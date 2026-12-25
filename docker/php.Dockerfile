@@ -30,7 +30,7 @@ RUN npm run build
 # ==============================================================================
 # Базовая среда PHP с FrankenPHP — только общая база для всех окружений
 # ==============================================================================
-FROM dunglas/frankenphp:latest AS php-base
+FROM dunglas/frankenphp:1.14.3-php8.5.14-trixie AS php-base
 
 # PIE (PHP Installer for Extensions)
 COPY --from=ghcr.io/php/pie:bin /pie /usr/bin/pie
